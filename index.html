@@ -1,0 +1,391 @@
+<!doctype html><html lang="ru" data-buyer="1"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Кейсы «Броня» 3D</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap">
+<style>
+/* Layout: полноэкранная 3D-сцена, сверху полоса калибров, снизу панель управления (как планшет в мастерской) */
+:root {
+  --bg: #e9e6dd;
+  --stage: #dcd8cc;
+  --panel: #f6f4ee;
+  --fg: #23261c;
+  --muted: #50543f;
+  --line: #c9c5b8;
+  --accent: #4f5d2a;
+  --accent-fg: #f6f4ee;
+  --brass: #b88a3b;
+  --f-display: "Oswald", "Arial Narrow", sans-serif;
+  --f-body: "IBM Plex Sans", system-ui, sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #15170f; --stage: #1d2016; --panel: #22261a; --fg: #e8e6dc; --muted: #9da08e;
+    --line: #3a3f2c; --accent: #a9bd6a; --accent-fg: #15170f; --brass: #d4a556; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #15170f; --stage: #1d2016; --panel: #22261a; --fg: #e8e6dc; --muted: #9da08e;
+  --line: #3a3f2c; --accent: #a9bd6a; --accent-fg: #15170f; --brass: #d4a556; color-scheme: dark;
+}
+html, body { height: 100%; }
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--f-body); font-size: 15px;
+  display: flex; flex-direction: column; overflow: hidden;
+}
+header {
+  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px;
+  padding-block: 12px 8px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+h1 { font-family: var(--f-display); font-weight: 600; font-size: 1.35rem; letter-spacing: .04em; text-transform: uppercase; margin: 0; }
+h1 span { color: var(--muted); font-weight: 500; }
+.draft { font-size: .78rem; color: var(--muted); letter-spacing: .06em; text-transform: uppercase; }
+.cals {
+  display: flex; gap: 8px; overflow-x: auto; padding-block: 4px 10px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.cal {
+  font-family: var(--f-display); font-size: 1rem; letter-spacing: .05em; padding: 7px 14px; border-radius: 4px;
+  border: 1px solid var(--line); background: var(--panel); color: var(--fg); cursor: pointer; white-space: nowrap;
+}
+.cal[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+.stage { position: relative; flex: 1; min-height: 0; background: var(--stage); }
+canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+.loading {
+  position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--f-mono); color: var(--muted);
+  pointer-events: none;
+}
+.hint { position: absolute; left: max(12px, env(safe-area-inset-left, 0px)); top: 10px; font-size: .78rem; color: var(--muted); pointer-events: none; }
+.panel {
+  background: var(--panel); border-top: 1px solid var(--line);
+  display: grid; grid-template-columns: auto 1fr; gap: 12px 20px; align-items: start;
+  padding-block: 12px calc(12px + env(safe-area-inset-bottom, 0px));
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.actions { display: flex; flex-direction: column; gap: 8px; }
+.open {
+  font-family: var(--f-display); font-size: 1.05rem; letter-spacing: .06em; text-transform: uppercase;
+  background: var(--accent); color: var(--accent-fg); border: 0; border-radius: 4px; padding: 12px 18px; cursor: pointer; min-width: 9.5rem;
+}
+.toggles { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: .9rem; }
+.toggles label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.info { display: grid; gap: 10px; min-width: 0; }
+.specs { display: flex; flex-wrap: wrap; gap: 6px 22px; }
+.spec { display: grid; gap: 1px; }
+.spec b { font-family: var(--f-mono); font-weight: 500; font-size: 1.02rem; font-variant-numeric: tabular-nums; }
+.spec small { font-size: .72rem; color: var(--muted); letter-spacing: .06em; text-transform: uppercase; }
+.colors { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; font-size: .82rem; color: var(--muted); }
+.swatches { display: inline-flex; gap: 6px; margin-left: 6px; vertical-align: middle; }
+.sw { width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--line); cursor: pointer; padding: 0; }
+.sw[aria-pressed="true"] { border-color: var(--fg); }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; }
+@media (max-width: 560px) {
+  .panel { grid-template-columns: 1fr; }
+  .actions { flex-direction: row; flex-wrap: wrap; align-items: center; }
+  .stage { min-height: 46vh; }
+}
+
+.row { display: flex; gap: 8px; overflow-x: auto; padding-block: 2px 4px; min-width: 0; }
+.row .cal { padding: 6px 11px; font-size: .92rem; background: var(--bg); }
+.row .cal[aria-pressed="true"] { background: var(--accent); }
+.lbl { font-size: .82rem; color: var(--muted); }
+.own { display: grid; gap: 4px; }
+.own textarea { font: 500 1rem/1.3 var(--f-body); background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 4px; padding: 8px 10px; resize: none; width: 100%; box-sizing: border-box; }
+.note { font-size: .78rem; color: var(--muted); margin: 0; }
+textarea:focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; }
+.info, .lbl { min-width: 0; }
+.panel { max-height: 48%; overflow-y: auto; box-sizing: border-box; }
+@media (max-width: 560px) { .stage { min-height: 0; } .panel { gap: 10px; grid-template-columns: minmax(0, 1fr); } .open { min-width: 8rem; padding: 10px 16px; } }
+[hidden] { display: none !important } body { margin: 0; height: var(--tg-viewport-stable-height, 100%); } .copy { background: transparent; color: var(--fg); border: 1px solid var(--line); }
+</style>
+<script src="https://telegram.org/js/telegram-web-app.js"></script></head><body>
+<header><h1>Кейс «Броня»</h1><div class="draft">выберите калибр, цвет и патч</div></header>
+<nav class="cals" id="cals" aria-label="Калибр"></nav>
+<div class="stage" id="stage"><canvas id="c"></canvas>
+  <div class="hint">Крутите пальцем, щипок приближает</div>
+  <div class="loading" id="loading">загрузка модели…</div></div>
+<section class="panel">
+  <div class="actions"><button class="open" id="openBtn" type="button">Открыть</button>
+    <button class="open copy" id="copyBtn" type="button">Скопировать выбор</button><div class="toggles"><label><input type="checkbox" id="tCart" checked> Содержимое</label><label><input type="checkbox" id="tFuzzy" checked> Фактура</label></div></div>
+  <div class="info">
+    <div class="lbl">Патч на крышке<div class="row" id="patches"></div></div>
+    <div class="own" id="ownBox" hidden><label class="lbl" for="own">Ваш текст, до трёх строк</label><textarea id="own" rows="3" maxlength="60">НА СТАРТ
+ВНИМАНИЕ
+ЧАЙ</textarea></div>
+    <div class="colors"><span>Корпус<span class="swatches" id="swBody"></span></span><span>Вкладыш<span class="swatches" id="swIns"></span></span><span>Защёлки<span class="swatches" id="swLatch"></span></span></div>
+    <div class="specs" id="specs"></div>
+    <p class="note" id="note">Цвет и надпись на экране могут отличаться от изделия.</p>
+  </div>
+</section>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+const canvas = document.getElementById("c");
+const stage = document.getElementById("stage");
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.72;
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(35, 1, 1, 5000);
+camera.position.set(-230, 220, 300);
+const controls = new THREE.OrbitControls(camera, canvas);
+controls.enableDamping = true;
+controls.target.set(0, 40, 0);
+controls.minDistance = 80; controls.maxDistance = 900;
+controls.maxPolarAngle = Math.PI * 0.49;
+
+scene.add(new THREE.HemisphereLight(0xfff6e6, 0x3b3a30, 0.75));
+const key = new THREE.DirectionalLight(0xffffff, 1.6);
+key.position.set(-180, 320, 220); key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048);
+Object.assign(key.shadow.camera, { left: -200, right: 200, top: 200, bottom: -200, near: 10, far: 900 });
+scene.add(key);
+const rim = new THREE.DirectionalLight(0xdfe8ff, 0.5); rim.position.set(250, 120, -260); scene.add(rim);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000), new THREE.ShadowMaterial({ opacity: 0.22 }));
+ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+
+function cssVar(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+function applyStageColor() { scene.background = new THREE.Color(cssVar("--stage")); }
+applyStageColor();
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyStageColor);
+new MutationObserver(applyStageColor).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+
+// Пластик с фактурой fuzzy skin: шум по координатам модели в мм -> возмущение нормали через производные экрана
+const fuzzyU = { uAmp: { value: 1.0 } };
+function plastic(color, fuzzy) {
+  const m = new THREE.MeshStandardMaterial({ color: new THREE.Color(color).convertSRGBToLinear(), roughness: 0.6, envMapIntensity: 0.6, metalness: 0.0 });
+  if (fuzzy) {
+    m.onBeforeCompile = (sh) => {
+      sh.uniforms.uAmp = fuzzyU.uAmp;
+      sh.vertexShader = "varying vec3 vObj;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nvObj = position;");
+      sh.fragmentShader = `varying vec3 vObj; uniform float uAmp;
+float h3(vec3 p){ p = fract(p*0.3183099 + .1); p *= 17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
+float n3(vec3 x){ vec3 i=floor(x), f=fract(x); f=f*f*(3.0-2.0*f);
+ return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),
+            mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z); }
+` + sh.fragmentShader.replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
+if (uAmp > 0.0) {
+  float hh = n3(vObj*2.2)*0.65 + n3(vObj*5.1)*0.35;
+  vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition);
+  vec3 r1 = cross(sy, normal), r2 = cross(normal, sx);
+  float det = dot(sx, r1);
+  vec2 dh = vec2(dFdx(hh), dFdy(hh)) * 0.45 * uAmp;
+  normal = normalize(abs(det)*normal - sign(det)*(dh.x*r1 + dh.y*r2));
+}`);
+    };
+  }
+  return m;
+}
+const matBody = plastic("#3a4a22", true);
+const matBrass = new THREE.MeshStandardMaterial({ color: new THREE.Color(0xc9953f).convertSRGBToLinear(), metalness: 1, roughness: 0.3 });
+const matCopper = new THREE.MeshStandardMaterial({ color: new THREE.Color(0xb8653a).convertSRGBToLinear(), metalness: 1, roughness: 0.32 });
+scene.environment = (() => {
+  const pm = new THREE.PMREMGenerator(renderer);
+  const env = new THREE.Scene();
+  env.add(new THREE.Mesh(new THREE.SphereGeometry(10, 16, 8), new THREE.MeshBasicMaterial({ color: 0x8a8578, side: THREE.BackSide })));
+  const l = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+  l.position.set(-3, 6, 4); l.lookAt(0, 0, 0); env.add(l);
+  return pm.fromScene(env).texture;
+})();
+
+const BODY = [["#3a4a22", "Хаки"], ["#1d1f1c", "Чёрный"], ["#a8916a", "Койот"], ["#5f6458", "Серый"]];
+const INS = [["#1d1f1c", "Чёрный"], ["#c8641c", "Оранжевый"], ["#3a4a22", "Хаки"], ["#b3261e", "Красный"]];
+const LATCH = [["#1d1f1c", "Чёрные"], ["#c8641c", "Оранжевые"], ["#3a4a22", "Хаки"], ["#a8916a", "Койот"]];
+const BUYER = document.documentElement.dataset.buyer === "1";
+const PATCHES = [["", "Без патча"], ["p1", "Медведь"], ["p2", "Кабан"], ["p3", "Лось"], ["p4", "Волк"], ["p5", "Утка"], ["p6", "Флаг"], ["p7", "Зиму проспал"], ["p8", "Сначала чай"], ["own", "Свой текст"]];
+const matIns = plastic(INS[0][0], false);
+const matLatch = plastic(LATCH[0][0], false); matLatch.roughness = 0.4;
+const matEdge = new THREE.MeshStandardMaterial({ color: new THREE.Color(0x15161a).convertSRGBToLinear(), roughness: 0.6, envMapIntensity: .5 });
+const matPatch = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7, envMapIntensity: .5, transparent: true, alphaTest: 0.5 });
+
+const cache = {};
+function b64(s) { const bin = atob(s), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u.buffer; }
+async function getModel(id) {
+  if (cache[id]) return cache[id];
+  const r = await fetch(`m/${id}.json`);
+  if (!r.ok) throw new Error(id);
+  const src = await r.json(), out = {};
+  for (const k in src) {
+    const v = new Int16Array(b64(src[k].v)), ix = new Uint32Array(b64(src[k].i)), pos = new Float32Array(ix.length * 3);
+    for (let i = 0; i < ix.length; i++) for (let j = 0; j < 3; j++) pos[i * 3 + j] = v[ix[i] * 3 + j] / 200;
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.computeVertexNormals(); out[k] = g;
+  }
+  return (cache[id] = out);
+}
+function mesh(geo, mat) { const m = new THREE.Mesh(geo, mat); m.castShadow = true; m.receiveShadow = true; return m; }
+function pivot(y, z) { const g = new THREE.Group(); g.position.set(0, y, z); return g; }
+function addAt(p, obj) { obj.position.y -= p.position.y; obj.position.z -= p.position.z; p.add(obj); }
+
+let META = null, root = null, lid = null, sides = [], carts = null, patch = null, badgeLid = null, cur = null, reqNo = 0;
+let openT = 0, openTarget = 0, patchId = "p1";
+
+// Патч 80×50: толщина 2,3 мм, лежит на крышке сверху
+const V8 = [[-34, -25], [34, -25], [40, -19], [40, 19], [34, 25], [-34, 25], [-40, 19], [-40, -19]];
+function makePatch() {
+  const g = new THREE.Group(), s = new THREE.Shape(V8.map(([x, y]) => new THREE.Vector2(x, y)));
+  g.add(mesh(new THREE.ExtrudeGeometry(s, { depth: 2.3, bevelEnabled: false }), matEdge));
+  const top = new THREE.Mesh(new THREE.PlaneGeometry(80, 50), matPatch); top.position.z = 2.36; top.receiveShadow = true; g.add(top);
+  return g;
+}
+const texCache = {};
+function setTexture(t) { t.encoding = THREE.sRGBEncoding; t.anisotropy = renderer.capabilities.getMaxAnisotropy(); matPatch.map = t; matPatch.needsUpdate = true; }
+function ownTexture() {
+  const c = document.createElement("canvas"); c.width = 800; c.height = 500; const x = c.getContext("2d");
+  const oct = (i, col) => { x.fillStyle = col; x.beginPath(); [[60 + i * .6, i], [740 - i * .6, i], [800 - i, 60 + i * .6], [800 - i, 440 - i * .6], [740 - i * .6, 500 - i], [60 + i * .6, 500 - i], [i, 440 - i * .6], [i, 60 + i * .6]].forEach(([a, b], k) => k ? x.lineTo(a, b) : x.moveTo(a, b)); x.fill(); };
+  oct(0, "#dcc69a"); oct(18, "#15161a");
+  const lines = document.getElementById("own").value.toUpperCase().split("\n").map((t) => t.trim()).filter(Boolean).slice(0, 3);
+  const n = lines.length || 1, h = Math.min(190, 380 / n);
+  x.textAlign = "center"; x.textBaseline = "middle";
+  lines.forEach((t, i) => {
+    let fs = h * .82; x.font = `600 ${fs}px Oswald, "Arial Narrow", sans-serif`;
+    const w = x.measureText(t).width; if (w > 660) { fs *= 660 / w; x.font = `600 ${fs}px Oswald, "Arial Narrow", sans-serif`; }
+    x.fillStyle = i === n - 1 && n > 1 ? "#e4641f" : "#dcc69a"; x.fillText(t, 400, 255 + (i - (n - 1) / 2) * h);
+  });
+  if (texCache.own) texCache.own.dispose();
+  return (texCache.own = new THREE.CanvasTexture(c));
+}
+function applyPatch() {
+  document.getElementById("ownBox").hidden = patchId !== "own";
+  if (patch) patch.visible = !!patchId;
+  // патч встаёт на место планки, если планка сверху
+  if (badgeLid && cur) badgeLid.visible = !(patchId && cur.top);
+  if (patchId === "own") return setTexture(ownTexture());
+  if (!patchId) return;
+  if (texCache[patchId]) return setTexture(texCache[patchId]);
+  const want = patchId;
+  new THREE.TextureLoader().load(`p/${want}.png`, (t) => { texCache[want] = t; if (patchId === want) setTexture(t); }, undefined,
+    () => { document.getElementById("note").textContent = "Картинка патча не загрузилась. Обновите страницу."; });
+}
+
+function buildPacks(m) {
+  const g = new THREE.Group(), [px, py, ph] = m.pack, z = -m.BH + META.floor + 1.2;
+  m.packs.forEach(([x, y]) => {
+    const b = mesh(new THREE.BoxGeometry(px, py, ph), matPack); b.position.set(x, y, z + ph / 2);
+    const s = mesh(new THREE.BoxGeometry(px + .3, py + .3, 12), matStripe); s.position.set(x, y, z + ph - 14);
+    const c = mesh(new THREE.BoxGeometry(16, 8, 14), matXt); c.position.set(x, y, z + ph + 7);
+    g.add(b, s, c);
+  });
+  return g;
+}
+const lin = (c, r) => new THREE.MeshStandardMaterial({ color: new THREE.Color(c).convertSRGBToLinear(), roughness: r, envMapIntensity: .5 });
+const matPack = lin("#24262b", .5), matStripe = lin("#c8641c", .6), matXt = lin("#d8b21c", .5);
+function buildCarts(m) {
+  if (m.kind === "fpv") return buildPacks(m);
+  const g = new THREE.Group(), n = m.cols * m.rows * m.layers, L = m.len;
+  const z0 = -m.BH + META.floor, cl = m.straight ? 14 : L * .76;
+  const a = new THREE.CylinderGeometry(m.r * .97, m.r, cl, 24); a.rotateX(Math.PI / 2); a.translate(0, 0, cl / 2);
+  const bl = L - cl, b = m.straight ? new THREE.CylinderGeometry(m.straight / 2, m.straight / 2, bl, 24) : new THREE.CylinderGeometry(.5, m.r * .66, bl, 24);
+  b.rotateX(Math.PI / 2); b.translate(0, 0, cl + bl / 2);
+  const A = new THREE.InstancedMesh(a, matBrass, n), B = new THREE.InstancedMesh(b, m.straight ? matShell : matCopper, n), t = new THREE.Matrix4();
+  let k = 0;
+  for (let l = 0; l < m.layers; l++) for (let i = 0; i < m.cols; i++) for (let j = 0; j < m.rows; j++) {
+    t.makeTranslation((i - (m.cols - 1) / 2) * m.pitch, (j - (m.rows - 1) / 2) * m.pitch, z0 + l * m.step); A.setMatrixAt(k, t); B.setMatrixAt(k++, t);
+  }
+  A.castShadow = B.castShadow = true; g.add(A, B); return g;
+}
+const matShell = new THREE.MeshStandardMaterial({ color: new THREE.Color(0xa8281f).convertSRGBToLinear(), roughness: .5 });
+
+async function show(m) {
+  const my = ++reqNo, load = document.getElementById("loading");
+  load.textContent = "загрузка модели…"; load.hidden = false;
+  const g = await getModel(m.id);
+  if (my !== reqNo) return;
+  if (root) scene.remove(root);
+  cur = m; root = new THREE.Group(); root.rotation.x = -Math.PI / 2; root.position.y = m.BH;
+  root.add(mesh(g.base, matBody), mesh(g.insert, matIns), mesh(g.badge_base, matLatch));
+  if (g.tray) root.add(mesh(g.tray, matIns));
+  lid = pivot(m.YH, 0); addAt(lid, mesh(g.lid, matBody));
+  badgeLid = mesh(g.badge_lid, matLatch); addAt(lid, badgeLid);
+  patch = makePatch(); patch.position.z = m.LH; addAt(lid, patch); root.add(lid);
+  const [pu, pz] = META.P, [qu, qz] = META.Q0;
+  sides = [0, 1].map((i) => {
+    const lv = pivot(-m.D / 2 - pu, pz), lk = pivot(-m.D / 2 - qu, qz);
+    addAt(lv, mesh(g["lever" + i], matLatch)); addAt(lk, mesh(g["link" + i], matLatch)); root.add(lv, lk); return { lv, lk };
+  });
+  carts = buildCarts(m); carts.visible = document.getElementById("tCart").checked; root.add(carts);
+  scene.add(root); applyOpen(); applyPatch(); frame(m);
+  const h = Math.floor(m.min / 60), mm = String(m.min % 60).padStart(2, "0");
+  document.getElementById("specs").innerHTML = [[m.kind === "fpv" ? m.packs.length : m.cols * m.rows * m.layers, m.kind === "fpv" ? "аккумуляторов" : "мест"], [m.size.join("×"), "габарит, мм"], ...(BUYER ? [] : [[m.g + " г", "пластик"], [`${h} ч ${mm} мин`, "печать"]])]
+    .map(([v, l]) => `<div class="spec"><b>${v}</b><small>${l}</small></div>`).join("");
+  load.hidden = true;
+}
+function frame(m) {
+  controls.target.set(0, (m.BH + m.LH) * .62, 0);
+  const a = camera.aspect, s = Math.max(Math.max(m.size[0], (m.size[1] + m.size[2]) * .95) / Math.min(1.5, Math.max(.6, a)), 120) * 2.95;
+  camera.position.set(-.44, .5, .76).normalize().multiplyScalar(s).add(controls.target);
+}
+
+function ease(x) { return x < .5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2; }
+function rot([u, z], d) { const t = d * Math.PI / 180; return [u * Math.cos(t) - z * Math.sin(t), u * Math.sin(t) + z * Math.cos(t)]; }
+function applyOpen() {
+  if (!lid) return;
+  const a = ease(Math.min(1, openT * 2)), b = ease(Math.max(0, openT * 2 - 1)), [pu, pz] = META.P, deg = a * 115;
+  const d = rot([META.Q0[0] - pu, META.Q0[1] - pz], deg), q = [pu + d[0], pz + d[1]];
+  const ang = (p) => Math.atan2(META.Hk[1] - p[1], META.Hk[0] - p[0]);
+  // крюк сходит с зацепа, потом тяга откидывается наружу
+  const swing = Math.max(0, (a - .55) / .45) * 75 * Math.PI / 180;
+  const da = ang(q) - ang(META.Q0) - swing;
+  sides.forEach(({ lv, lk }) => {
+    lv.rotation.x = -deg * Math.PI / 180;
+    lk.position.y = -cur.D / 2 - q[0]; lk.position.z = q[1]; lk.rotation.x = -da;
+  });
+  lid.rotation.x = -b * 105 * Math.PI / 180;
+}
+
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+function resize() {
+  const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h) return;
+  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(stage);
+function loop() {
+  requestAnimationFrame(loop);
+  if (openT !== openTarget) {
+    const st = reduce ? 1 : .014;
+    openT = openTarget > openT ? Math.min(openTarget, openT + st) : Math.max(openTarget, openT - st); applyOpen();
+  }
+  controls.update(); renderer.render(scene, camera);
+}
+const $ = (i) => document.getElementById(i);
+$("openBtn").addEventListener("click", () => { openTarget = openTarget ? 0 : 1; $("openBtn").textContent = openTarget ? "Закрыть" : "Открыть"; });
+$("tCart").addEventListener("change", (e) => { if (carts) carts.visible = e.target.checked; });
+$("tFuzzy").addEventListener("change", (e) => { fuzzyU.uAmp.value = e.target.checked ? 1 : 0; });
+$("own").addEventListener("input", () => { if (patchId === "own") applyPatch(); });
+function swatches(el, list, mat) {
+  el.innerHTML = list.map(([c, n], i) => `<button class="sw" type="button" title="${n}" aria-label="${n}" aria-pressed="${i === 0}" style="background:${c}"></button>`).join("");
+  [...el.children].forEach((b, i) => b.addEventListener("click", () => { mat.color.set(list[i][0]).convertSRGBToLinear(); [...el.children].forEach((x) => x.setAttribute("aria-pressed", x === b)); }));
+}
+swatches($("swBody"), BODY, matBody); swatches($("swIns"), INS, matIns); swatches($("swLatch"), LATCH, matLatch);
+function pills(el, list, on, pick) {
+  el.innerHTML = list.map((n, i) => `<button class="cal" type="button" aria-pressed="${i === on}">${n}</button>`).join("");
+  [...el.children].forEach((b, i) => b.addEventListener("click", () => { [...el.children].forEach((x) => x.setAttribute("aria-pressed", x === b)); pick(i); }));
+}
+pills($("patches"), PATCHES.map((p) => p[1]), 1, (i) => { patchId = PATCHES[i][0]; applyPatch(); });
+document.fonts && document.fonts.load('600 40px Oswald', "Я").then(() => { if (patchId === "own") applyPatch(); }).catch(() => {});
+const fail = () => { $("loading").hidden = false; $("loading").textContent = "Модель не загрузилась. Обновите страницу."; };
+fetch("meta.json").then((r) => { if (!r.ok) throw 0; return r.json(); }).then((m) => {
+  META = m; pills($("cals"), m.cals.map((c) => c.label), 0, (i) => show(m.cals[i]).catch(fail));
+  resize(); loop(); return show(m.cals[0]);
+}).catch(fail);
+
+// Telegram: на весь экран, тема из приложения, свайп вниз не закрывает окно при вращении
+const tg = window.Telegram && window.Telegram.WebApp;
+if (tg && tg.initData) {
+  tg.ready(); tg.expand();
+  if (tg.isVersionAtLeast("7.7")) tg.disableVerticalSwipes();
+  const th = () => document.documentElement.setAttribute("data-theme", tg.colorScheme); th(); tg.onEvent("themeChanged", th);
+}
+// Заказ через бота не подключён: выбор только копируется текстом
+$("copyBtn").addEventListener("click", async () => {
+  const pick = (id) => { const b = $(id).querySelector('[aria-pressed="true"]'); return b ? (b.title || b.textContent) : "—"; };
+  const t = `Кейс «Броня» ${cur ? cur.label : ""}. Корпус: ${pick("swBody")}, вкладыш: ${pick("swIns")}, защёлки: ${pick("swLatch")}, патч: ${pick("patches")}` + (patchId === "own" ? ` («${$("own").value.trim().replace(/\n+/g, " / ")}»)` : "");
+  try { await navigator.clipboard.writeText(t); $("copyBtn").textContent = "Скопировано"; }
+  catch (e) { $("note").textContent = t; }
+  setTimeout(() => { $("copyBtn").textContent = "Скопировать выбор"; }, 1800);
+});
+</script></body></html>
