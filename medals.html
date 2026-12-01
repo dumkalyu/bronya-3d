@@ -63,7 +63,7 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 0; width: 100%; }
     <div class="row"><button class="b" id="all" type="button">Цвета и форму на все</button><button class="b danger" id="del" type="button">Убрать плитку</button></div>
     <hr>
     <div class="row"><button class="b" id="copy" type="button">Скопировать набор</button><button class="b" id="reset" type="button">Показать целиком</button></div>
-    <p class="note" id="note">Каждая деталь печатается одним цветом. Граммы и время: оценка для Adventurer 5M, детали ещё не напечатаны. Медаль на экране условная. На столе устойчивость считалась только для пирамиды из 6 плиток, выше трёх рядов не проверялось.</p>
+    <p class="note" id="note">Каждая деталь печатается одним цветом. Граммы и время: оценка для Adventurer 5M, детали ещё не напечатаны. Медаль на экране условная. На столе до трёх рядов в высоту, в ширину сколько угодно: сзади каждой стопки стоит упор.</p>
   </section>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
@@ -83,7 +83,7 @@ const PRE = {
   "Одна": ["desk", () => [cell(0, 0, "m", N, W)]]
 };
 let S = { mode: "wall", cells: PRE["Соты"][1]() }, sel = 0, G = null, COST = null, boom = 0, boomTo = 0;
-try { const t = JSON.parse(localStorage.getItem("medals1")); if (t && (t.mode === "wall" || t.mode === "desk") && t.cells.length && t.cells.every((c) => Number.isInteger(c.q) && Number.isInteger(c.r) && "mnf".includes(c.t) && COL[c.a] && COL[c.b] && FORMS[c.f])) S = t; } catch (e) {}
+try { const t = JSON.parse(localStorage.getItem("medals1")); if (t && (t.mode === "wall" || t.mode === "desk") && t.cells.length && t.cells.every((c) => Number.isInteger(c.q) && Number.isInteger(c.r) && "mnf".includes(c.t) && COL[c.a] && COL[c.b] && FORMS[c.f]) && (t.mode === "wall" || t.cells.every((c) => c.r >= 0 && c.r <= 2))) S = t; } catch (e) {}
 const save = () => { try { localStorage.setItem("medals1", JSON.stringify(S)); } catch (e) {} };
 
 // ——— сцена
@@ -103,7 +103,7 @@ const lin = (c) => new THREE.Color(c).convertSRGBToLinear();
 const plastic = COL.map(([c]) => new THREE.MeshStandardMaterial({ color: lin(c), roughness: .58, envMapIntensity: .55 }));
 const dark = new THREE.MeshStandardMaterial({ color: lin("#8a5f14"), metalness: .6, roughness: .45 }), gold = new THREE.MeshStandardMaterial({ color: lin("#d9a83c"), metalness: 1, roughness: .3 }), ribbon = new THREE.MeshStandardMaterial({ color: lin("#6157c4"), roughness: .8 });
 const mk = (g, m) => { const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = true; return o; };
-let root = new THREE.Group(), tiles = [], ghosts = [], feet = []; scene.add(root);
+let root = new THREE.Group(), tiles = [], ghosts = [], fins = []; scene.add(root);
 const hexS = new THREE.Shape([...Array(6)].map((_, i) => new THREE.Vector2(Math.cos(Math.PI / 6 + i * Math.PI / 3) * 54, Math.sin(Math.PI / 6 + i * Math.PI / 3) * 54)));
 const hexG = new THREE.ShapeGeometry(hexS), ghostM = new THREE.MeshBasicMaterial({ color: 0x6570ad, transparent: true, opacity: .3, depthWrite: false }), plusM = new THREE.MeshBasicMaterial({ color: 0x8f9ae0, transparent: true, opacity: 1 });
 const mark = new THREE.Group(); for (let i = 0; i < 6; i++) { const a = Math.PI / 6 + i * Math.PI / 3, b = a + Math.PI / 3, p = new THREE.Vector2(Math.cos(a) * 59, Math.sin(a) * 59), q = new THREE.Vector2(Math.cos(b) * 59, Math.sin(b) * 59); const o = new THREE.Mesh(new THREE.BoxGeometry(p.distanceTo(q), 2.2, 2.2), new THREE.MeshBasicMaterial({ color: 0xff7a45 })); o.position.set((p.x + q.x) / 2, (p.y + q.y) / 2, 15); o.rotation.z = Math.atan2(q.y - p.y, q.x - p.x); mark.add(o); }
@@ -111,7 +111,8 @@ const mark = new THREE.Group(); for (let i = 0; i < 6; i++) { const a = Math.PI 
 const cx = (c) => AF * (c.q + c.r / 2), cy = (c) => RY * c.r;
 const at = (q, r) => S.cells.findIndex((c) => c.q === q && c.r === r);
 const NB = [[1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]];
-const held = (q, r) => r === 0 || (r > 0 && at(q, r - 1) >= 0 && at(q + 1, r - 1) >= 0);
+const TOP = 2, has = (q, r) => at(q, r) >= 0, fin = (q) => has(q, 1) || has(q - 1, 1);   // на столе до трёх рядов: дальше нет упора
+const held = (q, r) => r === 0 || (r > 0 && r <= TOP && at(q, r - 1) >= 0 && at(q + 1, r - 1) >= 0);
 function medal(d) {
   const g = new THREE.Group(), y = 29 - 12 - d / 2;
   const disc = mk(new THREE.CylinderGeometry(d / 2 - 1, d / 2 - 1, 2.6, 64).rotateX(Math.PI / 2), gold); disc.position.set(0, y, H + 1.6);
@@ -130,17 +131,18 @@ function nameTag(text, b) {
 }
 function build() {
   root.traverse((o) => { if (o.material && o.material.map) { o.material.map.dispose(); o.material.dispose(); } });
-  scene.remove(root); root = new THREE.Group(); tiles = []; ghosts = []; feet = [];
+  scene.remove(root); root = new THREE.Group(); tiles = []; ghosts = []; fins = [];
   const desk = S.mode === "desk", xs = S.cells.map(cx), mid = desk ? (Math.min(...xs) + Math.max(...xs)) / 2 : 0, board = new THREE.Group(); root.add(board);
   const inner = new THREE.Group(); board.add(inner);
   if (desk) { board.position.y = 8.05; board.rotation.x = -LEAN; inner.position.set(0, RV, -H / 2); }
   S.cells.forEach((c, i) => {
     const g = new THREE.Group(); g.position.set(cx(c) - mid, cy(c), 0); g.userData.i = i;
-    const body = mk(c.t === "f" ? G["лиса_фон"] : G[FORMS[c.f][0]], plastic[c.a]), puck = mk(G["шайба"], plastic[c.t === "f" ? c.a : c.b]), top = new THREE.Group();
+    const body = mk(c.t === "f" ? G["лиса_фон"] : G[FORMS[c.f][0]], plastic[c.a]), puck = mk(G[desk && (c.r === 2 || (c.r === 0 && fin(c.q))) ? "шайба_упор" : "шайба"], plastic[c.t === "f" ? c.a : c.b]), top = new THREE.Group();
     if (c.t === "f") top.add(mk(G.asm_fox, plastic[c.b]));
     else { top.add(mk(c.t === "m" ? G.asm_cap : G.asm_blank, plastic[c.b])); top.add(c.t === "m" ? medal(c.d) : nameTag(c.name || " ", c.b)); }
     g.add(body, puck, top); g.userData.body = body; g.userData.top = top; inner.add(g); tiles.push(g);
     if (desk && c.r === 0) { const f = mk(G["ножка"], plastic[O]); f.rotation.x = -Math.PI / 2; f.position.x = cx(c) - mid; root.add(f); }
+    if (desk) { const n = c.r === 0 && fin(c.q) ? "asm_fin" : c.r === 2 ? "asm_fin_top" : ""; if (n) { const f = mk(G[n], plastic[O]); f.rotation.x = -Math.PI / 2; f.position.x = cx(c) - mid; root.add(f); fins.push(f); } }
   });
   const free = new Map(), add = (q, r) => { if (at(q, r) < 0 && (!desk || (r >= 0 && held(q, r)))) free.set(q + "," + r, { q, r }); };
   S.cells.forEach((c) => NB.forEach(([a, b]) => add(c.q + a, c.r + b)));
@@ -164,6 +166,7 @@ function frame() {
 function applyBoom() {
   const tw = Math.min(1, boom * 3), lift = Math.max(0, boom * 1.5 - .5);
   tiles.forEach((g) => { const u = g.userData; u.body.position.z = lift * 45; const f = S.cells[u.i].t === "f"; u.top.rotation.z = f ? 0 : tw * 28 * Math.PI / 180; u.top.position.z = lift * (f ? 80 : 100); });
+  fins.forEach((f) => { f.position.z = -lift * 70; });
   mark.position.z = lift * 45; ghosts.forEach((g) => (g.visible = boom < .02));
 }
 
@@ -172,7 +175,7 @@ const opts = (el, list, on, pick, color) => { el.textContent = ""; list.forEach(
 const upd = (o) => { Object.assign(S.cells[sel], o); build(); };
 function totals() {
   const n = {}; const add = (k, v = 1) => (n[k] = (n[k] || 0) + v);
-  S.cells.forEach((c) => { if (c.t === "f") { add("лиса_морда"); add("лиса_фон"); } else { add(FORMS[c.f][0]); add(c.t === "m" ? "крышка_медаль" : "крышка_имя"); } add("шайба"); if (S.mode === "desk" && c.r === 0) add("ножка"); });
+  S.cells.forEach((c) => { if (c.t === "f") { add("лиса_морда"); add("лиса_фон"); } else { add(FORMS[c.f][0]); add(c.t === "m" ? "крышка_медаль" : "крышка_имя"); } add(S.mode === "desk" && (c.r === 2 || (c.r === 0 && fin(c.q))) ? "шайба_упор" : "шайба"); if (S.mode === "desk") { if (c.r === 0 && fin(c.q)) add("упор"); if (c.r === 2) add("надставка"); } if (S.mode === "desk" && c.r === 0) add("ножка"); });
   if (S.mode === "desk") S.cells.forEach((c) => NB.slice(0, 3).forEach(([a, b]) => { if (at(c.q + a, c.r + b) >= 0) add("ключ"); }));
   let g = 0, m = 0; for (const k in n) { g += COST[k].g * n[k]; m += COST[k].min * n[k]; } return { n, g: Math.round(g), m: Math.round(m) };
 }
@@ -229,7 +232,7 @@ function loop() { requestAnimationFrame(loop); if (boom !== boomTo) { boom = red
 const un = (s) => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; };
 fetch("m/medal.json").then((r) => { if (!r.ok) throw 0; return r.json(); }).then((j) => {
   COST = j.cost; const g = {};
-  for (const k in j.m) { const v = new Int16Array(un(j.m[k].v)), ix = new Uint32Array(un(j.m[k].i)), p = new Float32Array(ix.length * 3); for (let i = 0; i < ix.length; i++) for (let n = 0; n < 3; n++) p[i * 3 + n] = v[ix[i] * 3 + n] / 200; const o = new THREE.BufferGeometry(); o.setAttribute("position", new THREE.BufferAttribute(p, 3)); o.computeVertexNormals(); g[k] = o; }
+  for (const k in j.m) { const v = new Int16Array(un(j.m[k].v)), ix = new Uint32Array(un(j.m[k].i)), p = new Float32Array(ix.length * 3); for (let i = 0; i < ix.length; i++) for (let n = 0; n < 3; n++) p[i * 3 + n] = v[ix[i] * 3 + n] / 100; const o = new THREE.BufferGeometry(); o.setAttribute("position", new THREE.BufferAttribute(p, 3)); o.computeVertexNormals(); g[k] = o; }
   G = g; $("loading").hidden = true; build(); frame(); loop();
   if (document.fonts) document.fonts.load('600 40px Unbounded', "Я").then(build).catch(() => {});
 }).catch((e) => { console.error(e); $("loading").textContent = "Модели не загрузились. Обновите страницу."; });
