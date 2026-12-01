@@ -63,7 +63,7 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 0; width: 100%; }
     <div class="row"><button class="b" id="all" type="button">Цвета и форму на все</button><button class="b danger" id="del" type="button">Убрать плитку</button></div>
     <hr>
     <div class="row"><button class="b" id="copy" type="button">Скопировать набор</button><button class="b" id="reset" type="button">Показать целиком</button></div>
-    <p class="note" id="note">Каждая деталь печатается одним цветом. Граммы и время: оценка для Adventurer 5M, детали ещё не напечатаны. Медаль на экране условная. На столе до трёх рядов в высоту, в ширину сколько угодно: сзади каждой стопки стоит упор.</p>
+    <p class="note" id="note">Каждая деталь одного цвета. Цвета на экране могут отличаться от изделия. Медаль на экране условная. На столе до трёх рядов в высоту, в ширину сколько угодно: сзади каждой стопки стоит упор.</p>
   </section>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
@@ -82,7 +82,7 @@ const PRE = {
   "Тройка": ["desk", () => [cell(0, 0, "m", N, W), cell(1, 0, "n", N, W), cell(0, 1, "f", N, O)]],
   "Одна": ["desk", () => [cell(0, 0, "m", N, W)]]
 };
-let S = { mode: "wall", cells: PRE["Соты"][1]() }, sel = 0, G = null, COST = null, boom = 0, boomTo = 0;
+let S = { mode: "wall", cells: PRE["Соты"][1]() }, sel = 0, G = null, boom = 0, boomTo = 0;
 try { const t = JSON.parse(localStorage.getItem("medals1")); if (t && (t.mode === "wall" || t.mode === "desk") && t.cells.length && t.cells.every((c) => Number.isInteger(c.q) && Number.isInteger(c.r) && "mnf".includes(c.t) && COL[c.a] && COL[c.b] && FORMS[c.f]) && (t.mode === "wall" || t.cells.every((c) => c.r >= 0 && c.r <= 2))) S = t; } catch (e) {}
 const save = () => { try { localStorage.setItem("medals1", JSON.stringify(S)); } catch (e) {} };
 
@@ -177,14 +177,13 @@ function totals() {
   const n = {}; const add = (k, v = 1) => (n[k] = (n[k] || 0) + v);
   S.cells.forEach((c) => { if (c.t === "f") { add("лиса_морда"); add("лиса_фон"); } else { add(FORMS[c.f][0]); add(c.t === "m" ? "крышка_медаль" : "крышка_имя"); } add(S.mode === "desk" && (c.r === 2 || (c.r === 0 && fin(c.q))) ? "шайба_упор" : "шайба"); if (S.mode === "desk") { if (c.r === 0 && fin(c.q)) add("упор"); if (c.r === 2) add("надставка"); } if (S.mode === "desk" && c.r === 0) add("ножка"); });
   if (S.mode === "desk") S.cells.forEach((c) => NB.slice(0, 3).forEach(([a, b]) => { if (at(c.q + a, c.r + b) >= 0) add("ключ"); }));
-  let g = 0, m = 0; for (const k in n) { g += COST[k].g * n[k]; m += COST[k].min * n[k]; } return { n, g: Math.round(g), m: Math.round(m) };
+  return { n };
 }
 const pl = (n, a, b, c) => n % 10 === 1 && n % 100 !== 11 ? a : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? b : c;
-const hm = (m) => `${Math.floor(m / 60)} ч ${String(m % 60).padStart(2, "0")} мин`;
 function ui() {
   const c = S.cells[sel], t = totals(), k = S.cells.filter((x) => x.t === "m").length;
   $("mWall").setAttribute("aria-pressed", String(S.mode === "wall")); $("mDesk").setAttribute("aria-pressed", String(S.mode === "desk"));
-  $("sum").innerHTML = [[k, pl(k, "медаль", "медали", "медалей")], [S.cells.length, pl(S.cells.length, "плитка", "плитки", "плиток")], [t.g, "г"], [hm(t.m), "печать"]].map(([v, l]) => `<span><b>${v}</b> ${l}</span>`).join("");
+  $("sum").innerHTML = [[k, pl(k, "медаль", "медали", "медалей")], [S.cells.length, pl(S.cells.length, "плитка", "плитки", "плиток")]].map(([v, l]) => `<span><b>${v}</b> ${l}</span>`).join("");
   opts($("types"), TYPES.map((x) => x[1]), TYPES.findIndex((x) => x[0] === c.t), (i) => { const k = TYPES[i][0]; upd(k === "f" ? { t: k, a: c.t === "f" ? c.a : N, b: c.t === "f" ? c.b : O } : { t: k }); });
   opts($("forms"), FORMS.map((x) => x[1]), c.f, (i) => upd({ f: i })); $("formBox").hidden = c.t === "f";
   $("lA").textContent = c.t === "f" ? "Цвет фона" : "Цвет плитки"; $("lB").textContent = c.t === "f" ? "Цвет лисы" : "Цвет крышки";
@@ -208,7 +207,7 @@ $("del").addEventListener("click", () => {
 });
 $("reset").addEventListener("click", () => { setBoom(0); frame(); });
 $("copy").addEventListener("click", async () => {
-  const t = totals(), L = [`Медальница ${S.mode === "wall" ? "на стену" : "на стол"}: ${S.cells.length} плиток, ${t.g} г, печать ${hm(t.m)}`];
+  const t = totals(), L = [`Медальница ${S.mode === "wall" ? "на стену" : "на стол"}: ${S.cells.length} ${pl(S.cells.length, "плитка", "плитки", "плиток")}`];
   S.cells.forEach((c, i) => L.push(`${i + 1}. ${c.t === "f" ? "Лиса" : c.t === "m" ? "Медаль " + c.d + " мм" : "Имя " + c.name}${c.t === "f" ? "" : ", " + FORMS[c.f][1].toLowerCase()}: ${COL[c.a][1].toLowerCase()} + ${COL[c.b][1].toLowerCase()}`));
   L.push("Детали: " + Object.entries(t.n).map(([k, v]) => `${k.replace("_", " ")} ${v}`).join(", "));
   try { await navigator.clipboard.writeText(L.join("\n")); $("copy").textContent = "Скопировано"; } catch (e) { $("note").textContent = L.join("; "); }
@@ -231,7 +230,7 @@ const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 function loop() { requestAnimationFrame(loop); if (boom !== boomTo) { boom = reduce || Math.abs(boomTo - boom) < .004 ? boomTo : boom + (boomTo - boom) * .14; applyBoom(); } controls.update(); renderer.render(scene, camera); }
 const un = (s) => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; };
 fetch("m/medal.json").then((r) => { if (!r.ok) throw 0; return r.json(); }).then((j) => {
-  COST = j.cost; const g = {};
+  const g = {};
   for (const k in j.m) { const v = new Int16Array(un(j.m[k].v)), ix = new Uint32Array(un(j.m[k].i)), p = new Float32Array(ix.length * 3); for (let i = 0; i < ix.length; i++) for (let n = 0; n < 3; n++) p[i * 3 + n] = v[ix[i] * 3 + n] / 100; const o = new THREE.BufferGeometry(); o.setAttribute("position", new THREE.BufferAttribute(p, 3)); o.computeVertexNormals(); g[k] = o; }
   G = g; $("loading").hidden = true; build(); frame(); loop();
   if (document.fonts) document.fonts.load('600 40px Unbounded', "Я").then(build).catch(() => {});
